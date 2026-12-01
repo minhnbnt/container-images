@@ -4,10 +4,10 @@ ARG FEDORA_VER=44
 ARG ARCH=x86_64
 ARG YUM_BASE=https://download.postgresql.org/pub/repos/yum/${PG_MAJOR}/fedora/fedora-${FEDORA_VER}-${ARCH}
 
-ARG TEXTSEARCH_VER=1.5.1
+ARG TEXTSEARCH_VER=1.6.0
 ARG VECTOR_VER=0.8.7
 ARG VECTORSCALE_VER=0.9.1
-ARG PGMQ_VER=1.13.1
+ARG PGMQ_VER=1.13.2
 
 ARG BASE_BUILDER=quay.io/hummingbird/curl:latest-builder
 ARG BASE_PG=quay.io/hummingbird/postgresql:${PG_MAJOR}
