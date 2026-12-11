@@ -5,7 +5,7 @@ ARG ARCH=x86_64
 ARG YUM_BASE=https://download.postgresql.org/pub/repos/yum/${PG_MAJOR}/fedora/fedora-${FEDORA_VER}-${ARCH}
 
 # renovate: datasource=github-tags depName=timescale/pg_textsearch
-ARG TEXTSEARCH_VER=1.6.0
+ARG TEXTSEARCH_VER=1.6.1
 # renovate: datasource=github-tags depName=pgvector/pgvector
 ARG VECTOR_VER=1.0.0
 # renovate: datasource=github-tags depName=pgpartman/pg_partman
