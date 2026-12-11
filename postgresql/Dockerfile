@@ -5,21 +5,25 @@ ARG ARCH=x86_64
 ARG YUM_BASE=https://download.postgresql.org/pub/repos/yum/${PG_MAJOR}/fedora/fedora-${FEDORA_VER}-${ARCH}
 
 ARG TEXTSEARCH_VER=1.6.0
-ARG VECTOR_VER=0.8.7
+ARG VECTOR_VER=1.0.0
+ARG PARTMAN_VER=5.5.1
 ARG VECTORSCALE_VER=0.9.1
 ARG PGMQ_VER=1.13.2
 
 ARG BASE_BUILDER=quay.io/hummingbird/curl:latest-builder
 ARG BASE_PG=quay.io/hummingbird/postgresql:${PG_MAJOR}
 
+# ----------------------------
+
 FROM ${BASE_BUILDER} AS fetcher
 
 USER root
 
-RUN dnf install -y gzip tar cpio && dnf clean all
+RUN dnf install -y unzip gzip tar cpio && dnf clean all
 
 WORKDIR /fetcher
 
+# ----------------------------
 
 FROM fetcher AS fetcher-textsearch
 ARG PG_MAJOR
@@ -28,18 +32,56 @@ ARG ARCH
 ARG TEXTSEARCH_VER
 ARG YUM_BASE
 
-RUN curl -LO ${YUM_BASE}/pg_textsearch_${PG_MAJOR}-${TEXTSEARCH_VER}-1PGDG.f${FEDORA_VER}.${ARCH}.rpm
-RUN rpm2cpio pg_textsearch_${PG_MAJOR}-${TEXTSEARCH_VER}-1PGDG.f${FEDORA_VER}.${ARCH}.rpm | cpio -idmv
+ENV PKG=pg_textsearch_${PG_MAJOR}-${TEXTSEARCH_VER}-1PGDG.f${FEDORA_VER}.${ARCH}.rpm
 
-FROM fetcher AS fetcher-textsearch-llvmjit
+RUN curl -LO ${YUM_BASE}/$PKG
+RUN rpm2cpio $PKG | cpio -idmv
+
+WORKDIR /fetcher/jit
+
+ENV PKG=pg_textsearch_${PG_MAJOR}-llvmjit-${TEXTSEARCH_VER}-1PGDG.f${FEDORA_VER}.${ARCH}.rpm
+
+RUN curl -LO ${YUM_BASE}/$PKG
+RUN rpm2cpio $PKG | cpio -idmv
+
+# ----------------------------
+
+FROM fetcher AS fetcher-pgmq
+
 ARG PG_MAJOR
 ARG FEDORA_VER
 ARG ARCH
-ARG TEXTSEARCH_VER
+ARG PGMQ_VER
 ARG YUM_BASE
 
-RUN curl -LO ${YUM_BASE}/pg_textsearch_${PG_MAJOR}-llvmjit-${TEXTSEARCH_VER}-1PGDG.f${FEDORA_VER}.${ARCH}.rpm
-RUN rpm2cpio pg_textsearch_${PG_MAJOR}-llvmjit-${TEXTSEARCH_VER}-1PGDG.f${FEDORA_VER}.${ARCH}.rpm | cpio -idmv
+ENV PKG=pgmq_${PG_MAJOR}-${PGMQ_VER}-1PGDG.f${FEDORA_VER}.noarch.rpm
+
+RUN curl -LO ${YUM_BASE}/$PKG
+RUN rpm2cpio $PKG | cpio -idmv
+
+# ----------------------------
+
+FROM fetcher AS fetcher-partman
+
+ARG PG_MAJOR
+ARG FEDORA_VER
+ARG ARCH
+ARG PARTMAN_VER
+ARG YUM_BASE
+
+ENV PKG=pg_partman_${PG_MAJOR}-${PARTMAN_VER}-1PGDG.f${FEDORA_VER}.${ARCH}.rpm
+
+RUN curl -LO ${YUM_BASE}/$PKG
+RUN rpm2cpio $PKG | cpio -idmv
+
+WORKDIR /fetcher/jit
+
+ENV PKG=pg_partman_${PG_MAJOR}-llvmjit-${PARTMAN_VER}-1PGDG.f${FEDORA_VER}.${ARCH}.rpm
+
+RUN curl -LO ${YUM_BASE}/$PKG
+RUN rpm2cpio $PKG | cpio -idmv
+
+# ----------------------------
 
 FROM fetcher AS fetcher-vector
 ARG PG_MAJOR
@@ -48,8 +90,19 @@ ARG ARCH
 ARG VECTOR_VER
 ARG YUM_BASE
 
-RUN curl -LO ${YUM_BASE}/pgvector_${PG_MAJOR}-${VECTOR_VER}-1PGDG.f${FEDORA_VER}.${ARCH}.rpm
-RUN rpm2cpio pgvector_${PG_MAJOR}-${VECTOR_VER}-1PGDG.f${FEDORA_VER}.${ARCH}.rpm | cpio -idmv
+ENV PKG=${YUM_BASE}/pgvector_${PG_MAJOR}-${VECTOR_VER}-1PGDG.f${FEDORA_VER}.${ARCH}.rpm
+
+RUN curl -LO ${YUM_BASE}/$PKG
+RUN rpm2cpio $PKG | cpio -idmv
+
+WORKDIR /fetcher/jit
+
+ENV PKG=${YUM_BASE}/pgvector_${PG_MAJOR}-llvmjit-${VECTOR_VER}-1PGDG.f${FEDORA_VER}.${ARCH}.rpm
+
+RUN curl -LO ${YUM_BASE}/$PKG
+RUN rpm2cpio $PKG | cpio -idmv
+
+# ----------------------------
 
 FROM fetcher AS fetcher-vectorscale
 ARG PG_MAJOR
@@ -58,11 +111,10 @@ ARG ARCH
 ARG VECTORSCALE_VER
 ARG YUM_BASE
 
-RUN curl -LO ${YUM_BASE}/pgvectorscale_${PG_MAJOR}-${VECTORSCALE_VER}-1PGDG.f${FEDORA_VER}.${ARCH}.rpm
-RUN rpm2cpio pgvectorscale_${PG_MAJOR}-${VECTORSCALE_VER}-1PGDG.f${FEDORA_VER}.${ARCH}.rpm | cpio -idmv
+ENV PKG=${YUM_BASE}/pgvectorscale_${PG_MAJOR}-${VECTORSCALE_VER}-1PGDG.f${FEDORA_VER}.${ARCH}.rpm
 
-ARG PG_MAJOR
-ARG VECTORSCALE_VER
+RUN curl -LO ${YUM_BASE}/$PKG
+RUN rpm2cpio $PKG | cpio -idmv
 
 RUN <<EOF
 cat > /fetcher/postgresql.conf <<EOC
@@ -76,10 +128,7 @@ pg_partman_bgw.role = 'postgres'
 EOC
 EOF
 
-RUN cat /fetcher/postgresql.conf
-
-FROM ghcr.io/pgmq/pg${PG_MAJOR}-pgmq:v${PGMQ_VER} AS pgmq
-
+# ----------------------------
 
 FROM ${BASE_PG}
 
@@ -88,19 +137,20 @@ ARG VECTORSCALE_VER
 
 COPY --from=fetcher-textsearch /fetcher/usr/pgsql-${PG_MAJOR}/lib/pg_textsearch.so /usr/lib64/pgsql/
 COPY --from=fetcher-textsearch /fetcher/usr/pgsql-${PG_MAJOR}/share/extension/* /usr/share/pgsql/extension/
-
-COPY --from=fetcher-textsearch-llvmjit /fetcher/usr/pgsql-${PG_MAJOR}/lib/bitcode/* /usr/lib64/pgsql/bitcode
-
-COPY --from=pgmq /usr/lib/postgresql/${PG_MAJOR}/lib/pg_partman_bgw.so /usr/lib64/pgsql/
-COPY --from=pgmq /usr/lib/postgresql/${PG_MAJOR}/lib/bitcode/src/* /usr/lib64/pgsql/
-COPY --from=pgmq /usr/share/postgresql/${PG_MAJOR}/extension/pg_partman* /usr/share/pgsql/extension/
-COPY --from=pgmq /usr/share/postgresql/${PG_MAJOR}/extension/pgmq* /usr/share/pgsql/extension/
+COPY --from=fetcher-textsearch /fetcher/jit/usr/pgsql-${PG_MAJOR}/lib/bitcode/* /usr/lib64/pgsql/bitcode
 
 COPY --from=fetcher-vector /fetcher/usr/pgsql-${PG_MAJOR}/lib/vector.so /usr/lib64/pgsql/
 COPY --from=fetcher-vector /fetcher/usr/pgsql-${PG_MAJOR}/share/extension/* /usr/share/pgsql/extension/
+COPY --from=fetcher-vector /fetcher/jit/usr/pgsql-${PG_MAJOR}/lib/bitcode/* /usr/lib64/pgsql/bitcode
 
 COPY --from=fetcher-vectorscale /fetcher/usr/pgsql-${PG_MAJOR}/lib/vectorscale-${VECTORSCALE_VER}.so /usr/lib64/pgsql/
 COPY --from=fetcher-vectorscale /fetcher/usr/pgsql-${PG_MAJOR}/share/extension/* /usr/share/pgsql/extension/
+
+COPY --from=fetcher-partman /fetcher/usr/pgsql-${PG_MAJOR}/lib/pg_partman_bgw.so /usr/lib64/pgsql/
+COPY --from=fetcher-partman /fetcher/usr/pgsql-${PG_MAJOR}/share/extension/* /usr/share/pgsql/extension/
+COPY --from=fetcher-partman /fetcher/jit/usr/pgsql-${PG_MAJOR}/lib/bitcode/* /usr/lib64/pgsql/bitcode
+
+COPY --from=fetcher-pgmq /fetcher/usr/pgsql-${PG_MAJOR}/share/extension/* /usr/share/pgsql/extension/
 
 COPY --from=fetcher-vectorscale /fetcher/postgresql.conf /usr/share/pgsql/postgresql.conf.sample
 
@@ -114,5 +164,8 @@ EOF
 
 COPY <<EOF /docker-entrypoint-initdb.d/03-init-pgmq.sql
 CREATE EXTENSION pgmq;
+EOF
+
+COPY <<EOF /docker-entrypoint-initdb.d/03-init-pg_partman.sql
 CREATE EXTENSION pg_partman;
 EOF
