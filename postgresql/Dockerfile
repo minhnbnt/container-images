@@ -4,10 +4,15 @@ ARG FEDORA_VER=44
 ARG ARCH=x86_64
 ARG YUM_BASE=https://download.postgresql.org/pub/repos/yum/${PG_MAJOR}/fedora/fedora-${FEDORA_VER}-${ARCH}
 
+# renovate: datasource=github-tags depName=timescale/pg_textsearch
 ARG TEXTSEARCH_VER=1.6.0
+# renovate: datasource=github-tags depName=pgvector/pgvector
 ARG VECTOR_VER=1.0.0
+# renovate: datasource=github-tags depName=pgpartman/pg_partman
 ARG PARTMAN_VER=5.5.1
+# renovate: datasource=github-tags depName=timescale/pgvectorscale
 ARG VECTORSCALE_VER=0.9.1
+# renovate: datasource=github-tags depName=pgmq/pgmq
 ARG PGMQ_VER=1.13.2
 
 ARG BASE_BUILDER=quay.io/hummingbird/curl:latest-builder
